@@ -74,7 +74,7 @@ def send(op, timeout=90, **params):
             reply = read("reply.json")
             if reply["id"] == uid:
                 if "error" in reply:
-                    raise RuntimeError(reply["error"])
+                    raise RuntimeError("ZBrush rejected the operation. Check the sculpt and active selection.")
                 return reply["result"]
         time.sleep(0.06)
     raise TimeoutError(

@@ -12,6 +12,7 @@ RESERVED = re.compile(
 BASE = Path(__file__).resolve().parent
 LOCAL = BASE / ".local"
 ROOT = LOCAL / "queue"
+EXCHANGE = LOCAL / "exchange"
 
 
 def windows_path(path):
@@ -24,13 +25,15 @@ def windows_path(path):
 
 def path_for(path, suffixes, output=False):
     f = Path(path).expanduser()
-    if not f.is_absolute() or f.is_symlink():
+    if not f.is_absolute() or ".." in f.parts or not f.is_relative_to(EXCHANGE):
+        raise ValueError("Use an absolute path inside .local/exchange")
+    if f.is_symlink():
         raise ValueError("Use an absolute path without a symlink filename")
     if os.name == "nt" and (len(f.drive) != 2 or ":" in str(f)[2:]):
         raise ValueError("Use a local drive path")
     f = f.resolve()
     if (
-        not f.is_relative_to(Path.home().resolve())
+        not f.is_relative_to(EXCHANGE) or EXCHANGE.resolve() != EXCHANGE
         or f.suffix.lower() not in suffixes
         or any(
             any(ord(c) < 32 or c in '\\:*?"<>|' for c in part)

@@ -62,7 +62,7 @@ def mesh_info() -> dict:
 def inspect_controls(
     paths: Annotated[list[str], Field(min_length=1, max_length=64)],
 ) -> dict:
-    """Check palette labels, IDs, values and availability. ZBrush sometimes resolves partial names."""
+    """Inspect only supported palette commands, sliders and switches. Other paths return null."""
     return call("inspect", paths=paths)
 
 
@@ -223,7 +223,7 @@ def assign_texture(
 
 @mcp.tool()
 def viewport(width: Annotated[int, Field(ge=480, le=1920)] = 1280) -> Image:
-    """Return a JPEG of the mapped ZBrush window only, without switching workspace or moving the pointer. Includes UI."""
+    """Requires the operator to enable ZBMCP_ALLOW_VIEWPORT=1. Return a JPEG of the mapped ZBrush window only, without switching workspace or moving the pointer. Includes UI."""
     from window import capture
 
     return Image(data=capture(width), format="jpeg")

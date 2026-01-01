@@ -201,8 +201,15 @@ def append(s, path, i):
 
 
 def dispatch(op, p):
+    if p.get("file"):
+        root = Path(__file__).resolve().parent / ".local" / "exchange"
+        require(root.resolve() == root and Path(p["file"]).resolve().is_relative_to(root),
+                "Use the dedicated exchange folder")
     if op == "inspect":
-        return {k: inspect(k) for k in p["paths"]}
+        allowed = set(catalog["sliders"] + catalog["switches"])
+        for palette, labels in catalog["groups"].values():
+            allowed.update(palette + ":" + label for label in labels.split("|"))
+        return {k: inspect(k) if k in allowed else None for k in p["paths"]}
     s = state()
     if op == "scene":
         return s

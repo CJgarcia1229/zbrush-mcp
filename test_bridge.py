@@ -25,6 +25,9 @@ class BridgeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(dir=Path.home(), prefix="bridge test ")
         self.addCleanup(self.temp.cleanup)
         self.folder = Path(self.temp.name)
+        exchange = patch("paths.EXCHANGE", self.folder)
+        exchange.start()
+        self.addCleanup(exchange.stop)
         root = patch.object(client, "ROOT", self.folder)
         root.start()
         self.addCleanup(root.stop)
@@ -43,6 +46,7 @@ class BridgeTests(unittest.TestCase):
         for bad in [
             str(f),
             "relative.obj",
+            str(Path.home() / "outside.obj"),
             str(self.folder / "a.exe"),
             str(self.folder / "CON.obj"),
             str(Path.home().parent / "outside.obj"),
@@ -93,6 +97,22 @@ class BridgeTests(unittest.TestCase):
         thread.start()
         self.assertEqual(client.call("scene", timeout=4), ["test", "scene"])
         thread.join()
+
+    def test_capture_requires_opt_in(self):
+        import window
+
+        with patch.dict(os.environ, {"ZBMCP_ALLOW_VIEWPORT": "0"}):
+            with self.assertRaisesRegex(RuntimeError, "disabled"):
+                window.capture(480)
+
+    def test_control_allowlist(self):
+        import types
+        fake = types.ModuleType("zbrush")
+        fake.commands = types.SimpleNamespace(exists=lambda key: self.fail(key))
+        with patch.dict(sys.modules, {"zbrush": fake}):
+            dispatch = runpy.run_path(str(BASE / "actions.py"))["dispatch"]
+            self.assertEqual(dispatch("inspect", {"paths": ["Other:Private"]}),
+                             {"Other:Private": None})
 
     def test_stdio(self):
         for path in BASE.glob("*.py"):

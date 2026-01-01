@@ -74,7 +74,7 @@ def tick(*args):
                 raise ValueError("Expired request or another session")
             result = {"result": dispatch(req["op"], req["params"])}
         except BaseException:
-            result = {"error": traceback.format_exc()}
+            result = {"error": "ZBrush operation failed"}
         write(root / "reply.json", dict(result, id=req.get("id")))
         job.unlink()
     except BaseException:

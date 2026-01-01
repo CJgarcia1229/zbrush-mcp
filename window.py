@@ -9,6 +9,10 @@ from client import health
 
 
 def capture(width):
+    import os
+
+    if os.getenv("ZBMCP_ALLOW_VIEWPORT") != "1":
+        raise RuntimeError("Window capture is disabled for privacy.")
     pid = health()["pid"]
     img = windows_image(pid) if sys.platform == "win32" else x11_image()
     img.thumbnail((width, width * 2))
