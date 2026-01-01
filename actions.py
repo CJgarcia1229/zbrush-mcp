@@ -213,7 +213,74 @@ def blender_source(s):
     )
 
 
+def remesh(s, p):
+    import re
+
+    src = Path(p["file"])
+    require(
+        re.fullmatch("[a-f0-9]{32}\\.obj", src.name)
+        and src.parent
+        == Path(__file__).resolve().parent / ".local" / "exchange" / "blender",
+        "Invalid mesh",
+    )
+    dst = src.with_name(src.stem + "_quad.obj")
+    require(not dst.exists() and not dst.is_symlink(), "Output exists")
+    options = p["settings"]
+    target, adaptive = options["target"], options["adaptive"]
+    require(0.1 <= target <= 100 and 0 <= adaptive <= 100, "Settings out of range")
+    flags = {
+        "Adapt": options["adapt"],
+        "DetectEdges": options["edges"],
+        "FreezeBorder": options["border"],
+    }
+    require(all(type(v) is bool for v in flags.values()), "Invalid switches")
+    geo = "Tool:Geometry:"
+    sliders = {"Target Polygons Count": target, "AdaptiveSize": adaptive}
+    modes = ["Half", "Same", "Double"]
+    switches = ["KeepGroups", "FreezeGroups", "Use Polypaint", *flags]
+    saved = {}
+    try:
+        blank(s)
+        file_press("Tool:Import", str(src))
+        require(
+            z.get_active_tool_index() != s["tool"] and z.get_subtool_count() == 1,
+            "Unsafe target",
+        )
+        for key in [*sliders, *modes, *switches]:
+            saved[key] = z.get(geo + key)
+        for key in modes + switches:
+            # Closed meshes have no free boundary to preserve.
+            if key == "FreezeBorder" and not z.is_enabled(geo + key):
+                continue
+            if bool(saved[key]) != flags.get(key, False):
+                toggle(geo + key, flags.get(key, False))
+        for key, value in sliders.items():
+            z.set(geo + key, value)
+            require(abs(z.get(geo + key) - value) < 0.01, "Slider mismatch: " + key)
+        before = (z.query_mesh3d(0), z.query_mesh3d(1), z.query_mesh3d(2, 1))
+        press(geo + "ZRemesher")
+        after = (z.query_mesh3d(0), z.query_mesh3d(1), z.query_mesh3d(2, 1))
+        require(before != after, "No mesh change detected")
+        file_press("Tool:Export", str(dst), True)
+        return z.query_mesh3d(1)
+    finally:
+        try:
+            for key in [*sliders, *switches, *modes]:
+                path = geo + key
+                if key in saved and z.get(path) != saved[key]:
+                    if key in sliders:
+                        z.set(path, saved[key])
+                    else:
+                        toggle(path, bool(saved[key]))
+        finally:
+            restore(s)
+
+
 def dispatch(op, p):
+    if op == "install_buttons":
+        return runpy.run_path(str(Path(__file__).with_name("zbrush_buttons.py")))[
+            "install"
+        ]()
     if p.get("file"):
         root = Path(__file__).resolve().parent / ".local" / "exchange"
         require(
@@ -242,6 +309,8 @@ def dispatch(op, p):
             brush=z.get_title("Brush:Item Info"),
         )
     require(p["expected_id"] == s["id"], "Active subtool changed. Read scene again.")
+    if op == "remesh":
+        return remesh(s, p)
     if op == "scan":
         return inventory(s, True)
     if op == "select":

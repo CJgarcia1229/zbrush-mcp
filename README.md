@@ -16,13 +16,29 @@ The bridge does not launch ZBrush, move the desktop pointer, send desktop keystr
 | Sculpt and modify geometry | `brush`, `stroke_type`, `canvas_stroke`, `geometry`, `deform`, `mask`, `mesh_visibility`, `polygroups`, `history` |
 | Adjust the view and controls | `frame`, `set_view`, `set_slider`, `set_switch` |
 
-## Blender round trip
+## Manual transfer and ZRemesher
+
+After installing the bridge below, run `uv run --frozen python install_panel.py 5.3` for Blender 5.3. Substitute your major and minor version if needed. The command prints the startup file to remove to uninstall the panel. Open Blender and ZBrush with the bridge loaded. No agent or running MCP client is required. Use one Blender window per checkout.
+
+In the **Blender 3D Viewport**, press **N → ZBrush** in Object Mode. In **ZBrush**, open **Zplugin → Blender Link**.
+
+| Blender | ZBrush | Result |
+| --- | --- | --- |
+| Get from ZBrush | Send to Blender | Copy the current subdivision into a new linked collection. |
+| Send Selected to ZBrush | Get Selected | Combine selected visible meshes into a new subtool and keep the source visible. |
+| Return Linked Collection | Get from Blender | Return all visible meshes in the latest linked collection. Keep the original subtool selected at the sent subdivision. The bridge hides it after verification. |
+
+For **ZRemesh**, select one active Blender mesh and set the target in thousands (1.2 means about 1,200 polygons), Adaptive Size, Adapt, Detect Edges and Freeze Border. Closed meshes have no open border to freeze. Click **ZRemesh** once. The bridge exports evaluated geometry, runs the actual ZBrush operation on a separate tool, restores the prior tool and imports a new Blender object. It hides the original in the current view layer. Unhide it in the Outliner to compare. A scratch tool may remain in the ZBrush tool picker. This workflow preserves placement but changes topology and can slightly change the surface. The target is approximate.
+
+Watch the Blender panel for completion or errors. Keep both apps open, stay in Object Mode and leave the source selection, scene and tool alone during a transfer. Blender waits asynchronously while ZBrush processes the mesh. A heavy remesh can occupy ZBrush for some time. If the selection changes, check the exchange folder for the result before retrying.
+
+## Blender round trip with an agent
 
 1. Open the sculpt and select the subtool and subdivision you want. Ask the agent to send it to Blender. The agent reads `scene` and calls `send_to_blender(expected_id=…, launch=true)`. This can open a new Blender window and scene. The server checks `ZBMCP_BLENDER` first, then PATH. On Windows it also checks versioned Blender Foundation folders in Program Files and chooses the newest numbered version. On Linux it also checks `/usr/local/bin`, `/usr/bin` and `/snap/bin`. Set `ZBMCP_BLENDER` to an absolute executable path to choose a specific installation.
 2. Work in the newly active **ZBrush** collection. Add meshes to it, move them, rotate them or use modifiers. Leave the imported mesh visible if you want to include it. Only visible meshes in that collection and its children come back. Switch to Object Mode before pulling.
 3. Ask the agent to pull the edit back. Keep the original subtool selected at the same subdivision. With your approval, `pull_from_blender(expected_id=…, confirm=true)` creates a new subtool, checks the vertex and face counts, bounds and export settings, then hides the original. The returned mesh becomes active. Send it again for another round.
 
-For **an existing Blender window**, open `blender_listener.py` from this checkout in Blender's Text Editor and run it once. Use `blender_status` to check the connection. Keep one listener per checkout. Loading another .blend or restarting Blender ends the link. Run the script again and resend. Only the latest send can be pulled. Sending again hides previous transfer collections from that session in the current view layer. The listener uses a local timer and files. It opens no network port.
+For **an existing Blender window**, open `blender_listener.py` from this checkout in Blender's Text Editor and run it once. Use `blender_status` to check the connection. Keep one listener per checkout. Resend after changing files or restarting Blender. Without the startup hook, run the script again after a restart. Only the latest send can be pulled. Sending again hides previous transfer collections from that session in the current view layer. The listener uses a local timer and files. It opens no network port.
 
 The link uses OBJ with matching axes, world transforms, evaluated modifiers and no automatic fitting. Keep the numeric coordinates unchanged to preserve placement. Polygons with over four sides are triangulated on temporary Blender objects. All returned parts become **one mesh at one subdivision level**. Preserve the original for paint, layers, polygroups, materials, textures and subdivision history. OBJ may change UV seams, vertex order and precision. This is a geometry workflow. It does not synchronize shaders, lighting, animation or instances.
 

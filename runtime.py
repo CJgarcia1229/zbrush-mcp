@@ -108,5 +108,6 @@ def start():
 
 try:
     start()
+    dispatch("install_buttons", {})
 except BaseException:
     log(traceback.format_exc())
