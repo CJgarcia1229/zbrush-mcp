@@ -125,7 +125,7 @@ class BridgeTests(unittest.TestCase):
             async with stdio_client(params) as pipes, ClientSession(*pipes) as session:
                 await session.initialize()
                 tools = await session.list_tools()
-                self.assertEqual(len(tools.tools), 36)
+                self.assertEqual(len(tools.tools), 39)
                 result = await session.call_tool("status", {})
                 self.assertFalse(json.loads(result.content[0].text)["connected"])
                 bad = await session.call_tool(

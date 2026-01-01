@@ -10,10 +10,25 @@ The bridge does not launch ZBrush, move the desktop pointer, send desktop keystr
 | --- | --- |
 | Check the session and inspect a sculpt | `status`, `scene`, `inventory`, `mesh_info`, `inspect_controls`, `viewport` |
 | Manage subtools and visibility | `scan_names`, `select_subtool`, `visibility`, `rename_root`, `subtool_action` |
+| Send meshes to Blender and back | `blender_status`, `send_to_blender`, `pull_from_blender` |
 | Exchange assets and save projects | `import_subtool`, `export_subtool`, `save_as` |
 | Work with color, UVs and maps | `set_color`, `fill_polypaint`, `polypaint`, `uv_map`, `assign_texture`, `texture_map`, `export_texture`, `normal_map`, `displacement_map` |
 | Sculpt and modify geometry | `brush`, `stroke_type`, `canvas_stroke`, `geometry`, `deform`, `mask`, `mesh_visibility`, `polygroups`, `history` |
 | Adjust the view and controls | `frame`, `set_view`, `set_slider`, `set_switch` |
+
+## Blender round trip
+
+1. Open the sculpt and select the subtool and subdivision you want. Ask the agent to send it to Blender. The agent reads `scene` and calls `send_to_blender(expected_id=…, launch=true)`. This can open a new Blender window and scene. Set `ZBMCP_BLENDER` in the server environment if Blender is outside PATH.
+2. Work in the newly active **ZBrush** collection. Add meshes to it, move them, rotate them or use modifiers. Leave the imported mesh visible if you want to include it. Only visible meshes in that collection and its children come back. Switch to Object Mode before pulling.
+3. Ask the agent to pull the edit back. Keep the original subtool selected at the same subdivision. With your approval, `pull_from_blender(expected_id=…, confirm=true)` creates a new subtool, checks the vertex and face counts, bounds and export settings, then hides the original. The returned mesh becomes active. Send it again for another round.
+
+For **an existing Blender window**, open `blender_listener.py` from this checkout in Blender's Text Editor and run it once. Use `blender_status` to check the connection. Keep one listener per checkout. Loading another .blend or restarting Blender ends the link. Run the script again and resend. Only the latest send can be pulled. Sending again hides previous transfer collections from that session in the current view layer. The listener uses a local timer and files. It opens no network port.
+
+The link uses OBJ with matching axes, world transforms, evaluated modifiers and no automatic fitting. Keep the numeric coordinates unchanged to preserve placement. Polygons with over four sides are triangulated on temporary Blender objects. All returned parts become **one mesh at one subdivision level**. Preserve the original for paint, layers, polygroups, materials, textures and subdivision history. OBJ may change UV seams, vertex order and precision. This is a geometry workflow. It does not synchronize shaders, lighting, animation or instances.
+
+Keep the source unchanged between send and pull. The checks cannot detect every edit with the same bounds and vertex count. If an import fails, inspect both subtools before retrying. A partial duplicate can remain. Files including OBJ sidecars stay in `.local/exchange/blender` for inspection. Clear them only after the transfer ends and both programs stop using them. Treat the folder as private. Never commit it.
+
+Verified with Blender 5.3 and ZBrush 2026 on native Windows and Linux with Wine. Two consecutive round trips on each platform covered a rotated, scaled mesh with a bevel modifier and a second addition with nine-sided caps.
 
 ## Compatibility
 
@@ -43,7 +58,7 @@ Run configure again if you relocate the checkout or recreate its environment. Ke
 
 > Read the scene and inventory. Report the active subtool, subdivision level, folder visibility and Solo state. Leave the selection alone.
 
-> Export the selected subtool as a new ZTL in my Documents folder. Verify the output size and restore the original selection.
+> Export the selected subtool as a new ZTL in the private exchange folder. Verify the output size and restore the original selection.
 
 > Check whether the active mesh has UVs before baking its polypaint to a new PNG. Ask before changing existing UVs or maps.
 

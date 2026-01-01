@@ -200,11 +200,26 @@ def append(s, path, i):
     require(z.get_subtool_count() == s["count"] + 1, "Paste failed")
 
 
+def blender_source(s):
+    return dict(
+        tool=s["tool"],
+        sdiv=s["sdiv"],
+        export=[
+            z.get("Tool:Export:" + k)
+            for k in ("Scale", "X Offset", "Y Offset", "Z Offset")
+        ],
+        points=z.query_mesh3d(0),
+        bounds=z.query_mesh3d(2, 1),
+    )
+
+
 def dispatch(op, p):
     if p.get("file"):
         root = Path(__file__).resolve().parent / ".local" / "exchange"
-        require(root.resolve() == root and Path(p["file"]).resolve().is_relative_to(root),
-                "Use the dedicated exchange folder")
+        require(
+            root.resolve() == root and Path(p["file"]).resolve().is_relative_to(root),
+            "Use the dedicated exchange folder",
+        )
     if op == "inspect":
         allowed = set(catalog["sliders"] + catalog["switches"])
         for palette, labels in catalog["groups"].values():
@@ -311,6 +326,32 @@ def dispatch(op, p):
             z.press_key("SHIFT+0", lambda: z.canvas_click(*coords))
         else:
             z.canvas_click(*coords)
+    elif op == "blender_source":
+        return blender_source(s)
+    elif op == "blender_import":
+        require(blender_source(s) == p["source_frame"], "Source changed")
+        require(p["file"].lower().endswith(".obj"), "Expected OBJ")
+        press(ST + "Duplicate")
+        uid = z.get_subtool_id()
+        require(
+            uid != s["id"] and z.get_subtool_count() == s["count"] + 1,
+            "Duplicate failed",
+        )
+        index(s["id"])
+        level = "Tool:Geometry:SDiv"
+        if z.get_max(level) > z.get(level):
+            press("Tool:Geometry:Del Higher")
+        if z.get(level) > 1:
+            press("Tool:Geometry:Del Lower")
+        require(z.get_subtool_id() == uid and z.get_max(level) <= 1, "Check duplicate")
+        file_press("Tool:Import", p["file"])
+        require(
+            z.get_subtool_id() != s["id"]
+            and z.get_active_tool_index() == s["tool"]
+            and z.get_subtool_count() == s["count"] + 1,
+            "Inspect import",
+        )
+        index(s["id"])
     elif op == "append":
         append(s, p["file"], p["source_index"])
     elif op == "export_one":

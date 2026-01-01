@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from mcp.server.fastmcp import FastMCP, Image
 from pydantic import Field, FiniteFloat
 
+from blender_link import blender_status, pull_from_blender, send_to_blender
 from catalog import danger, groups, sliders, switches
 from client import ROOT, call, read, transaction
 from paths import path_for
@@ -227,6 +228,11 @@ def viewport(width: Annotated[int, Field(ge=480, le=1920)] = 1280) -> Image:
     from window import capture
 
     return Image(data=capture(width), format="jpeg")
+
+
+mcp.tool()(blender_status)
+mcp.tool()(send_to_blender)
+mcp.tool()(pull_from_blender)
 
 
 if __name__ == "__main__":
