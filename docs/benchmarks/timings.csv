@@ -1,0 +1,14 @@
+model,run,operation,seconds,target,input_faces,output_faces,quads,original_hidden
+sphere,1,remesh,1.305,1200,5120,1090,1090,True
+sphere,2,remesh,1.438,1200,5120,1090,1090,True
+sphere,3,remesh,1.234,1200,5120,1090,1090,True
+knot,1,remesh,1.401,2400,19200,2212,2212,True
+knot,2,remesh,1.634,2400,19200,2212,2212,True
+knot,3,remesh,1.372,2400,19200,2212,2212,True
+head,1,receive,1.003,,,,,
+head,1,remesh,9.898,1200,56952,1079,1077,True
+head,2,receive,1.026,,,,,
+head,2,remesh,9.907,1200,56952,1060,1058,True
+head,3,receive,1.01,,,,,
+head,3,remesh,10.111,1200,56952,1085,1084,True
+head,3,return,2.23,,,,,

@@ -4,6 +4,12 @@ Inspect and edit an open ZBrush sculpt from an MCP client. The server runs local
 
 The bridge does not launch ZBrush, move the desktop pointer, send desktop keystrokes or require a copy of your project. ZBrush can still change its own selection, view, palettes and tool clipboard. Let one person or agent edit the sculpt at a time.
 
+**Run ZRemesher from Blender.** Select a mesh, set a polygon target and click **ZRemesh**. The bridge sends the mesh to ZBrush and brings the result back into Blender, keeping the original available in the Outliner.
+
+![DemoHead before and after ZRemesher, reduced from 56,952 faces to 1,085 with a median round trip of 9.91 seconds](docs/benchmarks/head.png)
+
+[Install](#install) · [Set up the Blender panel](#manual-transfer-and-zremesher) · [See more examples and timings](#zremesher-benchmarks)
+
 ## What you can do
 
 | Task | Tools |
@@ -31,6 +37,26 @@ In the **Blender 3D Viewport**, press **N → ZBrush** in Object Mode. In **ZBru
 For **ZRemesh**, select one active Blender mesh and set the target in thousands (1.2 means about 1,200 polygons), Adaptive Size, Adapt, Detect Edges and Freeze Border. Closed meshes have no open border to freeze. Click **ZRemesh** once. The bridge exports evaluated geometry, runs the actual ZBrush operation on a separate tool, restores the prior tool and imports a new Blender object. It hides the original in the current view layer. Unhide it in the Outliner to compare. A scratch tool may remain in the ZBrush tool picker. This workflow preserves placement but changes topology and can slightly change the surface. The target is approximate.
 
 Watch the Blender panel for completion or errors. Keep both apps open, stay in Object Mode and leave the source selection, scene and tool alone during a transfer. Blender waits asynchronously while ZBrush processes the mesh. A heavy remesh can occupy ZBrush for some time. If the selection changes, check the exchange folder for the result before retrying.
+
+## ZRemesher benchmarks
+
+| Trefoil · 88.5% fewer faces | Ellipsoid · 78.7% fewer faces |
+| --- | --- |
+| ![Trefoil knot before and after remeshing, from 19,200 faces to 2,212 quads](docs/benchmarks/knot.png) | ![Ellipsoid before and after remeshing, from 5,120 triangles to 1,090 quads](docs/benchmarks/sphere.png) |
+
+All nine runs completed. Each comparison shows the third run from the same camera angle before and after remeshing. **Median and range** cover all three runs per mesh, from clicking ZRemesh through reimport in Blender. Both apps were already open.
+
+| Mesh | Input faces | Target | Run 3 faces | Reduction | Median | Range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DemoHead | 56,952 | 1,200 | 1,085 | 98.1% | 9.907 s | 9.898–10.111 s |
+| Trefoil | 19,200 | 2,400 | 2,212 | 88.5% | 1.401 s | 1.372–1.634 s |
+| Ellipsoid | 5,120 | 1,200 | 1,090 | 78.7% | 1.305 s | 1.234–1.438 s |
+
+DemoHead returned 1,079, 1,060 and 1,085 faces across the three runs. The third result contained 1,084 quads and one non-quad face. Fetching the original from ZBrush took an additional **1.01 s** (median of three). Returning the result as a new ZBrush subtool took **2.23 s** (one run).
+
+**Test setup** — Native Windows, Intel Core i9-12900KF, Blender 5.3, ZBrush 2026 and bridge `5409c09`. Adaptive Size was 33, Detect Edges was on, and Adapt and Freeze Border were off. Timings include file transfers and processing, with completion checked every 25 ms.
+
+[View all 13 timing samples (CSV)](docs/benchmarks/timings.csv)
 
 ## Blender round trip with an agent
 
