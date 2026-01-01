@@ -4,11 +4,23 @@ Inspect and edit an open ZBrush sculpt from an MCP client. The server runs local
 
 The bridge does not launch ZBrush, move the desktop pointer, send desktop keystrokes or require a copy of your project. ZBrush can still change its own selection, view, palettes and tool clipboard. Let one person or agent edit the sculpt at a time.
 
+[Install](#install) · [Blender panel](#manual-transfer-and-zremesher) · [Windows vs. Linux](#windows-vs-linux-with-wine)
+
+## MCP in action
+
+> Duplicate the active head, switch the copy to its lowest subdivision, export it as an OBJ and reselect the original.
+
+![Recorded MCP workflow showing DemoHead at 56,952, 14,238 and 3,562 faces, followed by export and reselection of the original](docs/benchmarks/mcp-session.gif)
+
+A Python MCP client ran this sequence on the bundled DemoHead project. The animation pairs the calls with renders of the actual OBJ exports. Each face count matched `mesh_info`. The copy stayed at level 1 and the original was active again at level 3.
+
+To try it, open a subdivided mesh and ask your agent to export the copy inside `.local/exchange`. The agent needs the copy’s ID for both `geometry` and `export_subtool`. Use `scene` to verify the active selection. On a Windows test session, `viewport` returned a stale image after the view changed.
+
+## Blender integration
+
 **Run ZRemesher from Blender.** Select a mesh, set a polygon target and click **ZRemesh**. The bridge sends the mesh to ZBrush and brings the result back into Blender, keeping the original available in the Outliner.
 
 ![DemoHead before and after ZRemesher, reduced from 56,952 faces to 1,085 with a median round trip of 9.91 seconds](docs/benchmarks/head.png)
-
-[Install](#install) · [Set up the Blender panel](#manual-transfer-and-zremesher) · [See more examples and timings](#zremesher-benchmarks)
 
 ## What you can do
 
@@ -40,11 +52,30 @@ Watch the Blender panel for completion or errors. Keep both apps open, stay in O
 
 ## ZRemesher benchmarks
 
+### Windows vs. Linux with Wine
+
+Both machines ran Blender 5.3 and ZBrush 2026 with the same input meshes and a target of 1,200 faces. The remesh times include export from Blender, processing in ZBrush and reimport into Blender. Both apps were open before timing began.
+
+| Operation | Native Windows | Linux with Wine |
+| --- | ---: | ---: |
+| Remesh ellipsoid · 5,120 triangles | 1.305 s | 2.5 s and 2.1 s |
+| Remesh DemoHead · 56,952 faces | 9.907 s | 22.6 s |
+| Fetch DemoHead from ZBrush | 1.010 s | 1.1 s |
+| Return remeshed DemoHead to ZBrush | 2.230 s | 2.4 s |
+
+Windows values are medians of three runs except for the single return. The Wine column shows every recorded run, rounded to tenths of a second. Both systems produced 1,090 quads on the ellipsoid. Wine returned 1,078 quads on DemoHead, within the Windows range of 1,060–1,085 faces.
+
+**Different hardware limits the comparison.** Windows ran on a Core i9-12900KF and Linux on a Core i7-9700F with a custom Wine 11.20 build. The timings describe these two setups. They cannot isolate Wine overhead. Both used Adaptive Size 33, Adapt off and Detect Edges on. Wine requested Freeze Border, which ZBrush disables on closed meshes.
+
+[Windows samples (CSV)](docs/benchmarks/timings.csv) · [Wine samples (CSV)](docs/benchmarks/wine-timings.csv)
+
+### Windows topology results
+
 | Trefoil · 88.5% fewer faces | Ellipsoid · 78.7% fewer faces |
 | --- | --- |
 | ![Trefoil knot before and after remeshing, from 19,200 faces to 2,212 quads](docs/benchmarks/knot.png) | ![Ellipsoid before and after remeshing, from 5,120 triangles to 1,090 quads](docs/benchmarks/sphere.png) |
 
-All nine runs completed. Each comparison shows the third run from the same camera angle before and after remeshing. **Median and range** cover all three runs per mesh, from clicking ZRemesh through reimport in Blender. Both apps were already open.
+All nine Windows remesh runs completed. Each comparison shows the third run from the same camera angle before and after remeshing. **Median and range** cover all three runs per mesh, from clicking ZRemesh through reimport in Blender. Both apps were already open.
 
 | Mesh | Input faces | Target | Run 3 faces | Reduction | Median | Range |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -55,8 +86,6 @@ All nine runs completed. Each comparison shows the third run from the same camer
 DemoHead returned 1,079, 1,060 and 1,085 faces across the three runs. The third result contained 1,084 quads and one non-quad face. Fetching the original from ZBrush took an additional **1.01 s** (median of three). Returning the result as a new ZBrush subtool took **2.23 s** (one run).
 
 **Test setup** — Native Windows, Intel Core i9-12900KF, Blender 5.3, ZBrush 2026 and bridge `5409c09`. Adaptive Size was 33, Detect Edges was on, and Adapt and Freeze Border were off. Timings include file transfers and processing, with completion checked every 25 ms.
-
-[View all 13 timing samples (CSV)](docs/benchmarks/timings.csv)
 
 ## Blender round trip with an agent
 

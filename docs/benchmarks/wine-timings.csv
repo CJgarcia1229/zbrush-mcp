@@ -1,0 +1,6 @@
+model,run,operation,seconds,target,input_faces,output_faces,quads
+sphere,1,remesh,2.5,1200,5120,1090,1090
+sphere,2,remesh,2.1,1200,5120,1090,1090
+head,1,receive,1.1,,,,
+head,1,remesh,22.6,1200,56952,1078,1078
+head,1,return,2.4,,,,
