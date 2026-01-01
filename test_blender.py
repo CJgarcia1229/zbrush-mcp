@@ -1,5 +1,6 @@
 """Exercise link guards without a running application."""
 
+import os
 import tempfile
 import time
 import unittest
@@ -83,3 +84,40 @@ class BlenderLinkTests(unittest.TestCase):
         self.assertNotIn(
             "blender_import", [c.args[0] for c in self.sender.call_args_list]
         )
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_override_wins(self):
+        with patch.dict(os.environ, {"ZBMCP_BLENDER": "chosen-blender"}):
+            self.assertEqual(link.find_blender(), "chosen-blender")
+
+    def test_versioned_installations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIsNone(link.windows_blender(root))
+            for version in ("4.9", "4.10", "5.0 alpha", "6.0"):
+                folder = root / "Blender Foundation" / ("Blender " + version)
+                folder.mkdir(parents=True)
+                if version != "6.0":
+                    (folder / "blender.exe").touch()
+            expected = root / "Blender Foundation" / "Blender 4.10" / "blender.exe"
+            self.assertEqual(link.windows_blender(root), str(expected))
+
+    @unittest.skipUnless(os.name == "nt", "Windows path lookup")
+    def test_windows_path_precedes_program_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "blender.exe"
+            exe.touch()
+            with patch.dict(os.environ, {"ZBMCP_BLENDER": "", "PATH": tmp}):
+                self.assertEqual(link.find_blender(), str(exe))
+
+    @unittest.skipIf(os.name == "nt", "Linux path lookup")
+    def test_linux_fallback(self):
+        with (
+            patch.dict(os.environ, {"ZBMCP_BLENDER": ""}),
+            patch.object(
+                link.shutil, "which", side_effect=[None, "/usr/bin/blender"]
+            ) as which,
+        ):
+            self.assertEqual(link.find_blender(), "/usr/bin/blender")
+            self.assertIn("/usr/bin", which.call_args.kwargs["path"].split(":"))

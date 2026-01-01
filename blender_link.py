@@ -4,10 +4,12 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
 import uuid
+from pathlib import Path
 
 from client import health, transaction
 from paths import BASE, EXCHANGE, path_for
@@ -87,13 +89,45 @@ def request(instance, op, link, job):
     raise TimeoutError("Blender outcome unknown. Inspect before retrying.")
 
 
+def windows_blender(program_files):
+    """Prefer the highest numbered stable Blender Foundation installation."""
+    root = program_files / "Blender Foundation"
+    versions = []
+    for exe in root.glob("Blender */blender.exe"):
+        match = re.fullmatch(r"Blender (\d+(?:\.\d+)+)", exe.parent.name, re.I)
+        if match and exe.is_file():
+            versions.append((tuple(map(int, match[1].split("."))), exe))
+    return str(max(versions)[1]) if versions else None
+
+
+def find_blender():
+    override = os.getenv("ZBMCP_BLENDER")
+    if override:
+        return override
+    # Never implicitly search the working directory for a Windows executable.
+    if os.name == "nt":
+        for folder in os.get_exec_path():
+            exe = Path(folder) / "blender.exe"
+            if exe.is_absolute() and exe.is_file():
+                return str(exe)
+        root = (
+            os.getenv("ProgramW6432")
+            or os.getenv("ProgramFiles")
+            or r"C:\Program Files"
+        )
+        return windows_blender(Path(root))
+    return shutil.which("blender") or shutil.which(
+        "blender", path="/usr/local/bin:/usr/bin:/snap/bin"
+    )
+
+
 def send_to_blender(expected_id: int, launch: bool = False) -> dict:
     """Send active subdivision to a fresh Blender collection. Optionally open Blender if offline. Replaces the active link only."""
     prepare()
     with transaction() as send:
         instance = connected()
         if not instance and launch:
-            exe = os.environ.get("ZBMCP_BLENDER") or shutil.which("blender")
+            exe = find_blender()
             if not exe:
                 raise RuntimeError("Set ZBMCP_BLENDER to the Blender executable")
             subprocess.Popen(

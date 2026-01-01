@@ -18,7 +18,7 @@ The bridge does not launch ZBrush, move the desktop pointer, send desktop keystr
 
 ## Blender round trip
 
-1. Open the sculpt and select the subtool and subdivision you want. Ask the agent to send it to Blender. The agent reads `scene` and calls `send_to_blender(expected_id=…, launch=true)`. This can open a new Blender window and scene. Set `ZBMCP_BLENDER` in the server environment if Blender is outside PATH.
+1. Open the sculpt and select the subtool and subdivision you want. Ask the agent to send it to Blender. The agent reads `scene` and calls `send_to_blender(expected_id=…, launch=true)`. This can open a new Blender window and scene. The server checks `ZBMCP_BLENDER` first, then PATH. On Windows it also checks versioned Blender Foundation folders in Program Files and chooses the newest numbered version. On Linux it also checks `/usr/local/bin`, `/usr/bin` and `/snap/bin`. Set `ZBMCP_BLENDER` to an absolute executable path to choose a specific installation.
 2. Work in the newly active **ZBrush** collection. Add meshes to it, move them, rotate them or use modifiers. Leave the imported mesh visible if you want to include it. Only visible meshes in that collection and its children come back. Switch to Object Mode before pulling.
 3. Ask the agent to pull the edit back. Keep the original subtool selected at the same subdivision. With your approval, `pull_from_blender(expected_id=…, confirm=true)` creates a new subtool, checks the vertex and face counts, bounds and export settings, then hides the original. The returned mesh becomes active. Send it again for another round.
 
