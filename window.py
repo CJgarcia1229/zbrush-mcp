@@ -1,20 +1,39 @@
-"""Capture only the ZBrush window. Never fall back to the whole desktop."""
+"""Capture the ZBrush document or its window. Never fall back to the whole desktop."""
 
 import sys
 from io import BytesIO
 
 from PIL import Image
 
-from client import health
+from client import call, health
+from paths import EXCHANGE, path_for
 
 
-def capture(width):
+def canvas_image():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    # ZBrush can leave the OS window showing an old frame after a scripted edit.
+    # Ask the UI thread for the composited document, even when unfocused.
+    with TemporaryDirectory(dir=EXCHANGE) as folder:
+        file, target = path_for(Path(folder) / "canvas.psd", {".psd"}, output=True)
+        call("canvas", file=target)
+        with Image.open(file, formats=["PSD"]) as document:
+            return document.convert("RGB")
+
+
+def capture(width, source="canvas"):
     import os
 
     if os.getenv("ZBMCP_ALLOW_VIEWPORT") != "1":
         raise RuntimeError("Window capture is disabled for privacy.")
-    pid = health()["pid"]
-    img = windows_image(pid) if sys.platform == "win32" else x11_image()
+    if source == "canvas":
+        img = canvas_image()
+    elif source == "window":
+        pid = health()["pid"]
+        img = windows_image(pid) if sys.platform == "win32" else x11_image()
+    else:
+        raise ValueError("Unknown capture source")
     img.thumbnail((width, width * 2))
     buf = BytesIO()
     img.save(buf, format="JPEG", quality=90)

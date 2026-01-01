@@ -31,6 +31,7 @@ groups = {
 }
 switches = [
     "Transform:Solo",
+    "Transform:Draw Polyframe",
     "Transform:Activate Symmetry",
     "Tool:Masking:ViewMask",
     "Tool:Polypaint:Colorize",

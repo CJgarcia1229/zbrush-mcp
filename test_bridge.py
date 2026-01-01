@@ -105,6 +105,53 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "disabled"):
                 window.capture(480)
 
+    def test_canvas_refresh_and_cleanup(self):
+        from io import BytesIO
+        from PIL import Image
+        import window
+
+        colors = iter(["red", "blue"])
+        targets = []
+
+        def export(op, file):
+            self.assertEqual(op, "canvas")
+            target = next(self.folder.iterdir()) / "canvas.psd"
+            self.assertEqual(file, path_for(target, {".psd"}, True)[1])
+            targets.append(file)
+            target.touch()
+            return True
+
+        decode = Image.open
+        with (
+            patch.dict(os.environ, {"ZBMCP_ALLOW_VIEWPORT": "1"}),
+            patch.object(window, "EXCHANGE", self.folder),
+            patch.object(window, "call", side_effect=export),
+            patch.object(Image, "open", side_effect=lambda *a, **k: Image.new(
+                "RGB", (960, 540), next(colors)
+            )),
+        ):
+            first = window.capture(480)
+            second = window.capture(480)
+            self.assertNotEqual(first, second)
+            self.assertNotEqual(*targets)
+            with decode(BytesIO(second)) as image:
+                self.assertEqual(image.size, (480, 270))
+            self.assertFalse(list(self.folder.iterdir()))
+
+    def test_canvas_failure_never_falls_back_to_window(self):
+        import window
+
+        with (
+            patch.dict(os.environ, {"ZBMCP_ALLOW_VIEWPORT": "1"}),
+            patch.object(window, "EXCHANGE", self.folder),
+            patch.object(window, "call", side_effect=RuntimeError("export failed")),
+            patch.object(window, "health") as health,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "export failed"):
+                window.capture(480)
+            health.assert_not_called()
+            self.assertFalse(list(self.folder.iterdir()))
+
     def test_control_allowlist(self):
         import types
         fake = types.ModuleType("zbrush")

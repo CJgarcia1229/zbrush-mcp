@@ -223,11 +223,16 @@ def assign_texture(
 
 
 @mcp.tool()
-def viewport(width: Annotated[int, Field(ge=480, le=1920)] = 1280) -> Image:
-    """Requires the operator to enable ZBMCP_ALLOW_VIEWPORT=1. Return a JPEG of the mapped ZBrush window only, without switching workspace or moving the pointer. Includes UI."""
+def viewport(
+    width: Annotated[int, Field(ge=480, le=1920)] = 1280,
+    source: Literal["canvas", "window"] = "canvas",
+) -> Image:
+    """Requires ZBMCP_ALLOW_VIEWPORT=1. Get the current ZBrush document as JPEG.
+    Use window only for UI inspection. It includes palettes and can show stale pixels.
+    """
     from window import capture
 
-    return Image(data=capture(width), format="jpeg")
+    return Image(data=capture(width, source), format="jpeg")
 
 
 mcp.tool()(blender_status)

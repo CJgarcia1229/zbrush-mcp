@@ -8,13 +8,15 @@ The bridge does not launch ZBrush, move the desktop pointer, send desktop keystr
 
 ## MCP in action
 
-> Duplicate the active head, switch the copy to its lowest subdivision, export it as an OBJ and reselect the original.
+> Paint the recessed details in gold on a teal duplicate. Turn the cavity mask into a PolyGroup, run ZRemesher and zoom in to check the edge flow. Try Inflate, then undo it.
 
-![Recorded MCP workflow showing DemoHead at 56,952, 14,238 and 3,562 faces, followed by export and reselection of the original](docs/benchmarks/mcp-session.gif)
+![ZBrush canvas and MCP calls showing a two-color cavity mask workflow, PolyGroups, ZRemesher, PolyFrame, Inflate and Undo](docs/benchmarks/mcp-session.gif)
 
-A Python MCP client ran this sequence on the bundled DemoHead project. The animation pairs the calls with renders of the actual OBJ exports. Each face count matched `mesh_info`. The copy stayed at level 1 and the original was active again at level 3.
+A Python MCP client drove ZBrush 2026.2 on Windows using the bundled DemoHead. The 39 frames are cropped from `viewport()` responses. The call summaries sit beside the canvas, and playback is paced for reading.
 
-To try it, open a subdivided mesh and ask your agent to export the copy inside `.local/exchange`. The agent needs the copy’s ID for both `geometry` and `export_subtool`. Use `scene` to verify the active selection. On a Windows test session, `viewport` returned a stale image after the view changed.
+- **Paint** · `fill_polypaint` laid down teal. `mask` applied **Mask By Cavity** and **Inverse** so the second fill reached the grooves. Clearing the mask revealed the gold detail.
+- **Topology** · The client rebuilt the cavity mask, grouped it and enabled **Draw Polyframe** through `set_switch`. On the duplicate, `geometry` removed lower subdivisions and ran ZRemesher. The mesh went from **56,952 to 10,926 faces**. The two-color paint belongs to the pre-remesh mesh.
+- **Verification** · After `set_slider` applied Inflate at +6, `history` undid it. The canvas matched the pre-Inflate capture byte for byte. The client then reselected the original, reset the drawing color and reproduced its starting views at two angles.
 
 ## Blender integration
 
@@ -105,8 +107,8 @@ Verified with Blender 5.3 and ZBrush 2026 on native Windows and Linux with Wine.
 
 Use the Windows edition of ZBrush with Python scripting enabled, English palette names, Git and [uv](https://docs.astral.sh/uv/). Development targeted ZBrush 2026.2. The MCP server uses a separate Python environment. The plugin uses the interpreter built into ZBrush.
 
-- **Linux with Wine** uses the default Wine mapping of the Linux filesystem root to the Z drive. Window capture needs X11 or XWayland and a valid DISPLAY in the MCP client environment.
-- **Native Windows** uses drive paths, Windows file locking and window capture by process ID. Native ZBrush 2026.2 was tested with the bundled DemoHead project for connection, inventory, mesh inspection, duplication, OBJ export and deletion. The window capture backend was checked separately. Other operations still need native testing.
+- **Linux with Wine** uses the default Wine mapping of the Linux filesystem root to the Z drive. Only the optional window source needs X11 or XWayland and a valid DISPLAY in the MCP client environment.
+- **Native Windows** uses drive paths, Windows file locking and window capture by process ID. Native ZBrush 2026.2 was tested with the bundled DemoHead project for connection, inventory, mesh inspection, duplication, OBJ export and deletion. The [MCP showcase](#mcp-in-action) also exercised canvas capture, masking, painting, grouping, remeshing and undo on Windows.
 - The original Wine integration exercised all 36 tools on a disposable sculpt. The portable server was also checked against a running Wine session for inspection and capture. Test your setup on a disposable sculpt before allowing edits.
 
 ## Install
@@ -148,7 +150,9 @@ uv run --frozen python cli.py schema import_subtool
 - `inventory` leaves selection untouched. `scan_names` visits each subtool and restores the selection, which can expand folders. `rename_root` only supports index zero.
 - Use absolute paths inside this checkout’s private `.local/exchange` directory. Put only trusted assets there. Output files must be new. Use an empty directory for OBJ sidecars. OBJ uses the current geometry. Single-subtool ZTL export uses a temporary tool and replaces the internal subtool clipboard. Import appends one OBJ or one indexed ZTL subtool and can leave a source tool in the palette. Save As changes the active save target.
 - Texture assignment uses the native picker. Give new images a unique simple filename stem. Paint fills change RGB settings and turn off the palette texture. For smoothing use `canvas_stroke` with `smooth=true`. Points are canvas coordinates, which differ from screenshot pixels.
-- Viewport capture is disabled by default because it includes the ZBrush UI. Only enable it in a trusted MCP client by setting `ZBMCP_ALLOW_VIEWPORT=1` in the server environment before startup. Leave it off for private work. Keep one visible main window at least 960 × 600. Minimized windows, overlays or graphics drivers can affect capture. There is no desktop capture fallback.
+- Capture is off by default. Set `ZBMCP_ALLOW_VIEWPORT=1` in a trusted MCP server environment before startup. Both sources can expose private artwork. Leave capture disabled for private sessions.
+- `viewport()` now returns the composited ZBrush document without palettes. Each call runs **Document → Export** on the UI thread, reads a temporary PSD under `.local/exchange` and removes it after decoding. This captures the whole document regardless of window zoom. A smaller requested JPEG width still requires a full document export.
+- `viewport(source="window")` includes the UI. Use it only to inspect palettes. It can show a stale frame even after the sculpt changes. Keep one visible main window at least 960 × 600. A failed canvas export never falls back to window or desktop capture.
 
 ## Privacy and recovery
 

@@ -287,6 +287,11 @@ def dispatch(op, p):
             root.resolve() == root and Path(p["file"]).resolve().is_relative_to(root),
             "Use the dedicated exchange folder",
         )
+    if op == "canvas":
+        require(Path(p["file"]).suffix == ".psd", "Expected a PSD")
+        z.update(redraw_ui=True)
+        file_press("Document:Export", p["file"], output=True)
+        return True
     if op == "inspect":
         allowed = set(catalog["sliders"] + catalog["switches"])
         for palette, labels in catalog["groups"].values():
