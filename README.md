@@ -1,0 +1,83 @@
+# ZBrush MCP
+
+Inspect and edit an open ZBrush sculpt from an MCP client. The server runs locally on **Windows** or **Linux with Wine**. A small Python bridge executes named commands on the ZBrush UI thread. You can keep using other apps while it works.
+
+The bridge does not launch ZBrush, move the desktop pointer, send desktop keystrokes or require a copy of your project. ZBrush can still change its own selection, view, palettes and tool clipboard. Let one person or agent edit the sculpt at a time.
+
+## What you can do
+
+| Task | Tools |
+| --- | --- |
+| Check the session and inspect a sculpt | `status`, `scene`, `inventory`, `mesh_info`, `inspect_controls`, `viewport` |
+| Manage subtools and visibility | `scan_names`, `select_subtool`, `visibility`, `rename_root`, `subtool_action` |
+| Exchange assets and save projects | `import_subtool`, `export_subtool`, `save_as` |
+| Work with color, UVs and maps | `set_color`, `fill_polypaint`, `polypaint`, `uv_map`, `assign_texture`, `texture_map`, `export_texture`, `normal_map`, `displacement_map` |
+| Sculpt and modify geometry | `brush`, `stroke_type`, `canvas_stroke`, `geometry`, `deform`, `mask`, `mesh_visibility`, `polygroups`, `history` |
+| Adjust the view and controls | `frame`, `set_view`, `set_slider`, `set_switch` |
+
+## Compatibility
+
+Use the Windows edition of ZBrush with Python scripting enabled, English palette names, Git and [uv](https://docs.astral.sh/uv/). Development targeted ZBrush 2026.2. The MCP server uses a separate Python environment. The plugin uses the interpreter built into ZBrush.
+
+- **Linux with Wine** uses the default Wine mapping of the Linux filesystem root to the Z drive. Window capture needs X11 or XWayland and a valid DISPLAY in the MCP client environment.
+- **Native Windows** uses drive paths, Windows file locking and window capture by process ID. The native server and message loop were tested on Windows with a simulated ZBrush API. The installed ZBrush 2026 SDK contained all required commands. Editing and capture in the actual native Windows app still need verification.
+- The original Wine integration exercised all 36 tools on a disposable sculpt. The portable server was also checked against a running Wine session for inspection and capture. Test your setup on a disposable sculpt before allowing edits.
+
+## Install
+
+Download the source ZIP from the Code menu or clone this repository. Open a terminal in the extracted repository under your home directory. Avoid network shares and cloud-synced directories. Run these commands in PowerShell on Windows or a shell on Linux.
+
+```sh
+uv sync --frozen --python 3.13
+uv run --frozen python configure.py
+```
+
+1. In the running ZBrush instance, choose **ZScript → Python Scripting → Load** and open the printed path to `.local/plugin/bridge.py`. On Wine, paste the printed Windows path directly into the file dialog.
+2. Open a test sculpt. Run `uv run --frozen python verify.py` from the checkout. It checks the active selection against the inventory without cycling through subtools.
+3. Merge the generated entry from `.local/mcp.json` into your MCP client's server configuration. Keep any existing entries. For clients that use a different format, copy the generated command and arguments into their stdio settings. Reconnect the client and look for the **zbrush** tools.
+4. Optionally set `ZBRUSH_PLUGIN_PATH` in the ZBrush launch environment to the printed plugin directory for future launches. Preserve any existing plugin paths. Keep one ZBrush instance per checkout.
+
+Run configure again if you relocate the checkout or recreate its environment. Keep the repository in place while using the bridge.
+
+## First requests
+
+> Read the scene and inventory. Report the active subtool, subdivision level, folder visibility and Solo state. Leave the selection alone.
+
+> Export the selected subtool as a new ZTL in my Documents folder. Verify the output size and restore the original selection.
+
+> Check whether the active mesh has UVs before baking its polypaint to a new PNG. Ask before changing existing UVs or maps.
+
+The CLI uses the same tool definitions and validation as the server.
+
+```sh
+uv run --frozen python cli.py list
+uv run --frozen python cli.py status
+uv run --frozen python cli.py scene
+uv run --frozen python cli.py schema import_subtool
+```
+
+## Editing safely
+
+- Start with `scene` and `inventory`. Pass the current selection ID as `expected_id` for edits. Refresh it when selection changes. IDs cannot detect a geometry change on the same subtool. Review the target before using `confirm=true`.
+- `inventory` leaves selection untouched. `scan_names` visits each subtool and restores the selection, which can expand folders. `rename_root` only supports index zero.
+- Use absolute host paths under your home directory. Output files must be new. Use an empty directory for OBJ sidecars. OBJ uses the current geometry. Single-subtool ZTL export uses a temporary tool and replaces the internal subtool clipboard. Import appends one OBJ or one indexed ZTL subtool and can leave a source tool in the palette. Save As changes the active save target.
+- Texture assignment uses the native picker. Give new images a unique simple filename stem. Paint fills change RGB settings and turn off the palette texture. For smoothing use `canvas_stroke` with `smooth=true`. Points are canvas coordinates, which differ from screenshot pixels.
+- Viewport capture includes the ZBrush UI. Keep one visible main window at least 960 × 600. Minimized windows, overlays or graphics drivers can affect capture. There is no desktop capture fallback.
+
+## Privacy and recovery
+
+The stdio server uses a private file queue under `.local/queue` with no network listener. The MCP client and model you choose can receive project details, paths and screenshots. Only connect trusted clients. Use OS permissions to protect the checkout and queue. The plugin runs local Python code from the checkout on each request. Review changes before updating, close the app before replacing bridge code and never share generated files, queue contents or unredacted logs.
+
+If a request times out, check the sculpt, `status`, any dialogs and `.local/queue/bridge.log` before retrying. A timed-out edit may already have happened. Never remove a pending job during a live session. After a crash, verify ZBrush is fully closed, move the old queue aside, then rerun configure and reload the bridge.
+
+To uninstall, remove the client entry and any launch environment setting you added. Exit ZBrush before removing the checkout.
+
+## Tests
+
+Run `uv run --frozen python -m unittest -v`. The suite uses temporary folders to test file boundaries, concurrency, request delivery, MCP discovery and argument validation. On Windows it also exercises the generated loader and a real Win32 timer with a simulated command module. No ZBrush installation is needed for the unit tests.
+
+This independent project does not include ZBrush, the Maxon SDK, sample models, personal agent skills or machine configuration.
+
+## License
+
+[MIT](LICENSE) covers this repository. ZBrush is distributed separately by Maxon.
